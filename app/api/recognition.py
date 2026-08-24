@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.face_service import get_face_embedding
 from app.services.decision_engine import classify_face
 from app.db.session import get_db
+from app.plugins.registry import dispatch
 
 from pydantic import BaseModel
-import requests
 
 router = APIRouter()
 
@@ -22,32 +22,12 @@ async def recognize_embedding_endpoint(
 ):
     embedding_arr = np.array(req.embedding)
     decision = await classify_face(embedding_arr, db)
-    
+
     # default bbox placeholder
     decision["bbox"] = [0, 0, 100, 100]
 
-    try:
-        requests.post("http://localhost:4000/alert", json=decision, timeout=1)
-    except:
-        pass
+    dispatch(decision)
 
-    try:
-        from app.services.email_service import send_email_alert
-        from app.services.mobile_alert_service import send_push_notification
-        
-        send_email_alert(
-            decision["status"],
-            decision.get("identity"),
-            decision.get("confidence", 0.0)
-        )
-        send_push_notification(
-            decision["status"],
-            decision.get("identity"),
-            decision.get("confidence", 0.0)
-        )
-    except Exception as e:
-        print(f"Failed to dispatch alerts: {e}")
-    
     return decision
 
 
@@ -71,31 +51,9 @@ async def recognize_face(
 
     decision = await classify_face(embedding, db)
 
-    # 🔥 attach bbox
+    # attach bbox
     decision["bbox"] = bbox
 
-    # push to realtime dashboard
-    import requests
-    try:
-        requests.post("http://localhost:4000/alert", json=decision, timeout=1)
-    except:
-        pass
+    dispatch(decision)
 
-    try:
-        from app.services.email_service import send_email_alert
-        from app.services.mobile_alert_service import send_push_notification
-        
-        send_email_alert(
-            decision["status"],
-            decision.get("identity"),
-            decision.get("confidence", 0.0)
-        )
-        send_push_notification(
-            decision["status"],
-            decision.get("identity"),
-            decision.get("confidence", 0.0)
-        )
-    except Exception as e:
-        print(f"Legacy Dispatch Error: {e}")
-    
     return decision

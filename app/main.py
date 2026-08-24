@@ -14,6 +14,7 @@ from app.services.face_service import get_face_embedding
 from app.api.visitor import router as visitor_router
 from app.api.recognition import router as recognition_router
 from app.api.alerts import router as alerts_router
+from app.plugins.registry import get_enabled_plugins
 
 app = FastAPI(title="UWSD API")
 
@@ -28,6 +29,13 @@ app.add_middleware(
 app.include_router(visitor_router, prefix="/api")
 app.include_router(recognition_router, prefix="/api")
 app.include_router(alerts_router, prefix="/api/alerts")
+
+
+@app.on_event("startup")
+async def log_enabled_plugins():
+    names = [plugin.name for plugin in get_enabled_plugins()]
+    print(f"[plugins] Enabled responder plugins: {', '.join(names) or 'none'}")
+
 
 @app.post("/user/create")
 async def create_user(
