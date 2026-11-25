@@ -15,6 +15,8 @@ from app.services.face_service import get_face_embedding
 from app.api.visitor import router as visitor_router
 from app.api.recognition import router as recognition_router
 from app.api.alerts import router as alerts_router
+from app.api.plates import router as plates_router
+from app.db.vehicle_schema import ensure_vehicle_schema
 from app.plugins.registry import get_enabled_plugins
 
 app = FastAPI(title="UWSD API")
@@ -30,12 +32,21 @@ app.add_middleware(
 app.include_router(visitor_router, prefix="/api")
 app.include_router(recognition_router, prefix="/api")
 app.include_router(alerts_router, prefix="/api/alerts")
+app.include_router(plates_router, prefix="/api")
 
 
 @app.on_event("startup")
 async def log_enabled_plugins():
     names = [plugin.name for plugin in get_enabled_plugins()]
     print(f"[plugins] Enabled responder plugins: {', '.join(names) or 'none'}")
+
+
+@app.on_event("startup")
+async def create_vehicle_tables():
+    try:
+        await ensure_vehicle_schema()
+    except Exception as exc:  # API still runs; plate reads just won't be logged
+        print(f"[plates] Could not create vehicle tables: {exc}")
 
 
 @app.post("/user/create")

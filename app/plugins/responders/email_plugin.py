@@ -23,4 +23,5 @@ class EmailResponderPlugin(ResponderPlugin):
             decision.get("identity"),
             decision.get("confidence", 0.0),
             decision.get("detail"),
+            category=decision.get("category"),
         )

@@ -982,7 +982,7 @@ Ordered roughly by severity.
 
 18. **`app/services/matcher.py` is dead code** — superseded by `decision_engine.py`, and it contains an unused `query` variable shadowed by the inline SQL below it.
 
-19. **`app/services/plate_service.py` is dead code** — an easyocr ANPR stub never imported anywhere, backing a Vehicles page that is entirely mocked.
+19. ~~**`app/services/plate_service.py` is dead code**~~ — **fixed:** plate recognition is implemented (photo + video, Indian plate rules, `vehicle.*` tables) and the Vehicles page uses real data. See README → Vehicle number-plate recognition.
 
 20. **`app/schemas/visitor.py`'s `VisitorCreateRequest` is never used**, which is exactly why `name`/`phone` end up as query parameters on `/api/visitor/create`.
 
@@ -1023,7 +1023,7 @@ Sequenced so that each phase is independently shippable.
 - [ ] Commit `schema.sql` with the DDL from §6, plus the HNSW indexes (#14, #15)
 - [ ] Include `identity: null` explicitly in RED responses (#16)
 - [ ] Return proper HTTP status codes — 400/404/500 with `HTTPException` (#10)
-- [ ] Delete `matcher.py`, `plate_service.py`, `git check.txt`, root `index.html` (#18, #19, #29)
+- [x] Delete `matcher.py`, `git check.txt`, root `index.html` (#18, #29); `plate_service.py` implemented instead (#19)
 
 ### Phase 2 — Make it configurable (a day)
 

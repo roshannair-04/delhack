@@ -13,6 +13,8 @@ Monorepo for an AI-assisted campus security workflow: live recognition alerts, a
 | `mobile/` | Expo (React Native) guard app |
 | `camera_stream.py` | Vision / camera loop (see run guide) |
 | `stream_server.py` | Optional streaming helper |
+| `demo_plate.py` | Command-line demo for number-plate recognition |
+| `tests/` | Unit tests (`python tests/test_plate_format.py`) |
 
 ## Prerequisites
 
@@ -96,6 +98,32 @@ Recognition answers two questions: **who is this person, and are they authorized
 python demo_visitor_pass.py create --name Rahul --webcam --minutes 2   # or --photo face.jpg
 python demo_visitor_pass.py checkout <visitor_id>                      # optional: RED via checkout
 python demo_visitor_pass.py metrics
+```
+
+## Vehicle number-plate recognition
+
+Upload a **photo or video** on the dashboard's **Vehicles** page (or use `demo_plate.py`) and the API reads every Indian number plate in it, logs each read, and checks it against the known-vehicle list:
+
+| Plate is… | Result |
+|---|---|
+| Registered (owner, type on file) | 🟢 GREEN — "Registered vehicle — Dr. Ragesh" |
+| Not on file | 🟡 YELLOW — unknown vehicle |
+| Blacklisted | 🔴 RED — email / push / alarm through the same responder plugins as faces |
+
+- `app/services/plate_service.py` — EasyOCR (A–Z/0–9 only) finds text, then fragments that sit side by side or stacked are joined, so two-line bike plates read as one plate. Photos get a second, contrast-boosted pass if nothing is found.
+- `app/services/plate_format.py` — Indian plate rules (`MH12 AB 1234`, Delhi `DL3C AB 1234`, Bharat series `22 BH 1234 AA`, state codes). OCR mix-ups are fixed by position (`0`→`O` in the state, `O`→`0` in the number, `8`→`B` in the series…), and text that can't be a plate — shop signs, stickers — is dropped. Pure Python; tested in `tests/test_plate_format.py`.
+- **Video:** frames are sampled at 2/s (max 90), near-identical frames are skipped, and reads are pooled across frames: a plate must appear in 2+ frames (or once with high confidence), and one-character misreads are merged into the reading seen most often.
+- `app/api/plates.py` — `POST /api/plates/recognize`, `GET /api/plates/reads`, `GET/POST /api/vehicles`, `POST/DELETE /api/vehicles/{plate}/blacklist`.
+- Tables `vehicle.vehicles` and `vehicle.plate_reads` are created automatically on API startup (`app/db/vehicle_schema.py`). If the database is down, recognition still returns results, marked `"logged": false`.
+- The first read loads the OCR model (and downloads ~100 MB the very first time), so it takes longer.
+
+Settings (optional `.env`): `PLATE_SAMPLE_FPS` (2), `PLATE_MAX_FRAMES` (90), `PLATE_MIN_FRAMES` (2), `PLATE_MAX_UPLOAD_MB` (200), `PLATE_OCR_GPU` (0). The dashboard reads the API address from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`).
+
+```bash
+python demo_plate.py register "MH 12 AB 1234" --owner "Dr. Ragesh" --type Car
+python demo_plate.py blacklist "KA 02 MN 1826"
+python demo_plate.py read path/to/gate.mp4      # prints plates, saves an annotated frame
+python demo_plate.py list
 ```
 
 ## Security notes

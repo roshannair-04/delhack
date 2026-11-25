@@ -5,7 +5,7 @@ To fire up the entire AI platform, you'll need to open **5 separate terminal tab
 ### One-time setup
 ```bash
 conda activate delhack
-pip install -r requirements.txt      # now includes python-multipart, requests, scipy
+pip install -r requirements.txt      # now includes python-multipart, requests, scipy, easyocr
 cd realtime && npm install && cd ..
 cd dashboard && npm install && cd ..
 cd mobile && npm install && cd ..
@@ -79,6 +79,16 @@ python demo_visitor_pass.py checkout <visitor_id>   # check out -> RED
 python demo_visitor_pass.py metrics                 # decisions + alerts sent/suppressed
 ```
 
+### Terminal 7: Number-Plate Demo (photo or video)
+Needs only the API (Terminal 3). The first read loads the OCR model, so do one warm-up read before you present.
+```bash
+conda activate delhack
+python demo_plate.py register "MH 12 AB 1234" --owner "Dr. Ragesh" --type Car
+python demo_plate.py blacklist "KA 02 MN 1826"
+python demo_plate.py read path/to/car.jpg       # or a .mp4 / .mov video
+```
+Or open **http://localhost:3000/vehicles** and drop a photo or video on the **Plate Recognition** box.
+
 ---
 
 ## 🎬 The Pitch Demo Flow
@@ -93,7 +103,8 @@ python demo_visitor_pass.py metrics                 # decisions + alerts sent/su
    - or run `checkout` while he's on camera → 🔴 **RED** — `Rahul (checked out)`
 
    The dashboard, phone and email all show the reason (e.g. *"Visitor pass expired at 12:00 PM"*).
-6. Close with the numbers: `python demo_visitor_pass.py metrics` and the `[stats]` line in Terminal 5 (e.g. *"92% of recognition calls avoided by the 3 s gate"*).
+6. **Number plates:** on the Vehicles page, drop in a gate video → each plate shows as Registered / Unknown / Blacklisted with the annotated frame. A blacklisted plate fires the same RED email / push / alarm as an intruder.
+7. Close with the numbers: `python demo_visitor_pass.py metrics` and the `[stats]` line in Terminal 5 (e.g. *"92% of recognition calls avoided by the 3 s gate"*).
 
 ### Good to know during the demo
 - An unknown face standing in frame sends **one** email/push, then waits `RED_ALERT_COOLDOWN_SECONDS` (default 60 s) before repeating for the same person and reason. The alarm sound repeats at most every 5 s.

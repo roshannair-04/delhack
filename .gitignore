@@ -71,3 +71,6 @@ coverage/
 # --- Misc ---
 *.tsbuildinfo
 .turbo
+
+# --- demo_plate.py output ---
+*_plates.jpg

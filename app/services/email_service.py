@@ -3,7 +3,7 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-def send_email_alert(status, identity, confidence, detail=None):
+def send_email_alert(status, identity, confidence, detail=None, category=None):
     if status != "RED":
         return
 
@@ -14,7 +14,10 @@ def send_email_alert(status, identity, confidence, detail=None):
         print("Email alert omitted: SMTP credentials not set in environment.")
         return
 
-    if identity:
+    if category == "vehicle":
+        subject = f"🚨 UWSD SECURITY ALERT: Blacklisted vehicle — {identity}"
+        summary = "A blacklisted vehicle has been detected at the monitored zone."
+    elif identity:
         # Recognised person who is not authorized right now (e.g. expired pass)
         subject = f"🚨 UWSD SECURITY ALERT: Unauthorized visitor — {identity}"
         summary = "A recognised visitor is on site without a valid pass."
