@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Depends, Query
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
@@ -95,15 +95,20 @@ async def create_visitor(
 
 @router.post("/visitor/checkout/{qr_code}")
 async def checkout(qr_code: str, db: AsyncSession = Depends(get_db)):
-    await db.execute(text("""
+    row = (await db.execute(text("""
         UPDATE visitor.visitors
         SET checked_out = TRUE
         WHERE qr_code = :qr
-    """), {"qr": _normalize_qr(qr_code)})
+        RETURNING name
+    """), {"qr": _normalize_qr(qr_code)})).first()
+
+    if row is None:
+        await db.rollback()
+        raise HTTPException(404, "No visitor pass with this QR code")
 
     await db.commit()
 
-    return {"message": "Visitor checked out"}
+    return {"message": "Visitor checked out", "name": row.name}
 
 @router.get("/visitor/validate/{qr_code}")
 async def validate(qr_code: str, db: AsyncSession = Depends(get_db)):

@@ -7,8 +7,9 @@ expires or the visitor checks out.
 
 Requires the API to be running (uvicorn app.main:app). Examples:
 
-  # Issue a 2-minute pass for "Rahul" from a photo
-  python demo_visitor_pass.py create --name Rahul --photo path/to/face.jpg --minutes 2
+  # Issue a 2-minute pass for "Rahul" from a photo. Saves the QR as
+  # visitor_pass_rahul.png; --open shows it so the guard app can scan it.
+  python demo_visitor_pass.py create --name Rahul --photo path/to/face.jpg --minutes 2 --open
 
   # ...or snap the photo from the webcam (3 s countdown)
   python demo_visitor_pass.py create --name Rahul --webcam --minutes 2
@@ -26,7 +27,9 @@ visitor passes.
 """
 
 import argparse
+import base64
 import json
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -80,9 +83,16 @@ def create(args):
     if "error" in data:
         sys.exit(f"API error: {data['error']}")
 
+    qr_path = args.qr_out or f"visitor_pass_{args.name.lower().replace(' ', '_')}.png"
+    with open(qr_path, "wb") as f:
+        f.write(base64.b64decode(data["qr_code"]))
+
     print(f"\n✅ Visitor pass issued for {args.name}")
     print(f"   visitor_id : {data['visitor_id']}")
     print(f"   valid until: {local(data['valid_till'])} ({args.minutes} min)")
+    print(f"   QR pass    : {qr_path}  (scan it with the guard app's QR scanner)")
+    if args.open:
+        subprocess.run(["open", qr_path], check=False)   # macOS: opens in Preview
     print("\nWhat to expect on camera_stream.py:")
     print(f"   now            -> 🟡 YELLOW  {args.name} (pass valid)")
     print(f"   after {local(data['valid_till'])} -> 🔴 RED     {args.name} (pass expired)  [within ~3 s]")
@@ -96,7 +106,9 @@ def status(args):
 
 
 def checkout(args):
-    requests.post(f"{API}/api/visitor/checkout/{args.visitor_id}", timeout=10)
+    res = requests.post(f"{API}/api/visitor/checkout/{args.visitor_id}", timeout=10)
+    if res.status_code == 404:
+        sys.exit(f"No visitor pass with id {args.visitor_id}")
     print("Checked out. Current pass state:")
     status(args)
 
@@ -115,6 +127,8 @@ def main():
     c.add_argument("--minutes", type=int, default=2)
     c.add_argument("--photo")
     c.add_argument("--webcam", action="store_true")
+    c.add_argument("--qr-out", help="where to save the QR image (default visitor_pass_<name>.png)")
+    c.add_argument("--open", action="store_true", help="open the QR image after creating it")
     c.set_defaults(fn=create)
 
     for name, fn in (("status", status), ("checkout", checkout)):

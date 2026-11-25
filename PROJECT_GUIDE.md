@@ -1017,7 +1017,7 @@ Sequenced so that each phase is independently shippable.
 
 ### Phase 1 — Make it correct (a day)
 
-- [ ] Fix the QR prefix mismatch (issue #3) — this is a broken user-facing flow
+- [x] Fix the QR prefix mismatch (issue #3) — the API accepts both forms (`_normalize_qr` in `app/api/visitor.py`)
 - [ ] Raise `THRESHOLD` and validate against a real enrolment set (#2)
 - [ ] Add `python-multipart`, `requests`, `scipy` to `requirements.txt` (#7)
 - [ ] Commit `schema.sql` with the DDL from §6, plus the HNSW indexes (#14, #15)

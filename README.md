@@ -48,9 +48,9 @@ For the full multi-process demo sequence, see **[RUN_GUIDE.md](./RUN_GUIDE.md)**
 
 1. **Realtime** — `cd realtime && npm install && node server.js` (port **4000**)
 2. **Dashboard** — `cd dashboard && npm install && npm run dev` (port **3000**)
-3. **API** — install `requirements.txt`, then `uvicorn app.main:app --reload` (port **8000**)
+3. **API** — install `requirements.txt`, then `uvicorn app.main:app --reload --host 0.0.0.0` (port **8000**; `0.0.0.0` lets the phone reach it)
 4. **Mobile** — `cd mobile && npm install && npx expo start`  
-   Set your machine’s LAN IP in the mobile app where `BACKEND_IP` / API URLs are defined (e.g. in `mobile/app/(tabs)/index.tsx` and `mobile/app/scanner.tsx`) so the phone can reach the API and socket server.
+   Phone and laptop on the same Wi-Fi; the app finds the laptop automatically from the Expo dev server address (`mobile/constants/api.ts`). Override with `EXPO_PUBLIC_BACKEND_IP` in `mobile/.env`.
 5. **Camera** — `python camera_stream.py` (with the same Python env as the API)
 
 ## API overview
@@ -130,7 +130,7 @@ python demo_plate.py list
 
 - Treat **`.env`** like production secrets: restrict file permissions and rotate **SMTP** credentials if they were ever committed or leaked.
 - Prefer **app passwords** (or OAuth) for SMTP, not your primary account password.
-- Replace hardcoded LAN IPs in the mobile app with build-time env or a small config module before shipping.
+- The mobile app's API address comes from `mobile/constants/api.ts` (`EXPO_PUBLIC_BACKEND_IP` for builds outside Expo Go).
 
 ## License
 

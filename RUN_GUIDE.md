@@ -39,16 +39,12 @@ npm run dev
 This runs your core endpoints, database hookups, visitor passes, alerts, and the alert sound. Make sure your `delhack` conda environment is active!
 ```bash
 conda activate delhack
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 0.0.0.0   # 0.0.0.0 so the phone app can reach it
 ```
 *(You should see: `INFO: Uvicorn running on http://127.0.0.1:8000` and `[plugins] Enabled responder plugins: email, push, sound, realtime`)*
 
 ### Terminal 4: The Mobile Expo App (Optional, but highly recommended)
-**Pre-requisite:** set `BACKEND_IP` to your Mac's local WiFi IP (e.g. `192.168.1.15`) in **both** files:
-- `mobile/app/(tabs)/index.tsx` (line 23)
-- `mobile/app/scanner.tsx` (line 11)
-
-Find your IP with `ipconfig getifaddr en0`.
+Put the phone and the Mac on the **same Wi-Fi**. No IP to edit: the app finds the Mac from the Expo dev server's address (`mobile/constants/api.ts`). For tunnel mode or another machine, set `EXPO_PUBLIC_BACKEND_IP=<ip>` in `mobile/.env`. The API must be started with `--host 0.0.0.0` (Terminal 3) or the phone can't reach it.
 ```bash
 cd mobile
 npx expo start
@@ -69,9 +65,10 @@ python camera_stream.py
 Issues a short visitor pass so you can show a pass expiring live. Use someone who is **not** an enrolled user (enrolled users are always GREEN).
 ```bash
 conda activate delhack
-python demo_visitor_pass.py create --name Rahul --minutes 2 --photo path/to/face.jpg
+python demo_visitor_pass.py create --name Rahul --minutes 2 --photo path/to/face.jpg --open
 #   or: --webcam  (takes the photo with a 3-second countdown)
 ```
+`--open` shows the pass QR (saved as `visitor_pass_rahul.png`): scan it with the guard app's QR scanner → **ACTIVE PASS** → *Check out visitor*. Scan again → **DENY ENTRY: Visitor already checked out**.
 It prints a `visitor_id` and the exact expiry time. Other commands:
 ```bash
 python demo_visitor_pass.py status   <visitor_id>   # current pass state

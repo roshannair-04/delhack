@@ -74,3 +74,6 @@ coverage/
 
 # --- demo_plate.py output ---
 *_plates.jpg
+
+# --- demo_visitor_pass.py output ---
+visitor_pass_*.png

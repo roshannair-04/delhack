@@ -19,10 +19,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { useAppTheme } from '@/contexts/app-theme';
+import { FASTAPI_URL, SOCKET_URL } from '@/constants/api';
 
-const BACKEND_IP = '10.0.77.135';
-const socket = io(`http://${BACKEND_IP}:4000`);
-const FASTAPI_URL = `http://${BACKEND_IP}:8000`;
+const socket = io(SOCKET_URL);
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({

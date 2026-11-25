@@ -7,12 +7,10 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 
 import { useAppTheme } from '@/contexts/app-theme';
-
-const BACKEND_IP = '10.0.77.135';
-const FASTAPI_URL = `http://${BACKEND_IP}:8000`;
+import { FASTAPI_URL } from '@/constants/api';
 
 type ScanState = {
-  status: 'IDLE' | 'VALIDATING' | 'VALID' | 'EXPIRED' | 'INVALID';
+  status: 'IDLE' | 'VALIDATING' | 'VALID' | 'EXPIRED' | 'INVALID' | 'ERROR';
   name?: string;
   qrCode?: string;
   detail?: string;
@@ -69,6 +67,7 @@ export default function ScannerScreen() {
 
     try {
       const response = await fetch(`${FASTAPI_URL}/api/visitor/validate/${qrCode}`);
+      if (!response.ok) throw new Error(`Server error ${response.status}`);
       const result = await response.json();
 
       if (result.status === 'VALID') {
@@ -80,10 +79,11 @@ export default function ScannerScreen() {
         setTimeout(() => setScanState({ status: 'IDLE' }), 3000);
       }
     } catch (error) {
+      // Network failure, not a bad pass: don't tell the guard to deny entry.
       console.log(error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setScanState({ status: 'INVALID' });
-      setTimeout(() => setScanState({ status: 'IDLE' }), 3000);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setScanState({ status: 'ERROR', detail: `Can't reach the UWSD server at ${FASTAPI_URL}` });
+      setTimeout(() => setScanState({ status: 'IDLE' }), 4000);
     }
   };
 
@@ -91,14 +91,15 @@ export default function ScannerScreen() {
     if (!scanState.qrCode) return;
 
     try {
-      await fetch(`${FASTAPI_URL}/api/visitor/checkout/${scanState.qrCode}`, {
+      const response = await fetch(`${FASTAPI_URL}/api/visitor/checkout/${scanState.qrCode}`, {
         method: 'POST',
       });
+      if (!response.ok) throw new Error(`Server error ${response.status}`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Success', 'Visitor checked out successfully');
       setScanState({ status: 'IDLE' });
     } catch {
-      Alert.alert('Error', 'Could not check out visitor');
+      Alert.alert('Error', `Could not check out visitor. Is the server at ${FASTAPI_URL} running?`);
     }
   };
 
@@ -107,7 +108,7 @@ export default function ScannerScreen() {
       ? colors.success
       : scanState.status === 'EXPIRED' || scanState.status === 'INVALID'
         ? colors.danger
-        : scanState.status === 'VALIDATING'
+        : scanState.status === 'VALIDATING' || scanState.status === 'ERROR'
           ? colors.warning
           : colors.tint;
 
@@ -167,6 +168,17 @@ export default function ScannerScreen() {
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setScanState({ status: 'IDLE' })}>
               <Text style={[styles.cancelBtnText, { color: colors.textSubtle }]}>Reset scanner</Text>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {scanState.status === 'ERROR' && (
+          <View style={[styles.resultCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Ionicons name="cloud-offline" size={48} color={colors.warning} />
+            <Text style={[styles.resultName, { color: colors.text }]}>Server unreachable</Text>
+            <Text style={[styles.resultStatus, { color: colors.warning }]}>PASS NOT CHECKED</Text>
+            <Text style={{ color: colors.textSubtle, marginTop: 4, textAlign: 'center' }}>
+              {scanState.detail}. Check the phone and laptop are on the same Wi-Fi and the API is running.
+            </Text>
           </View>
         )}
 
