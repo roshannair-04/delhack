@@ -1,0 +1,334 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Live Detection to Alert Sequence",
+    "output": ".archify/sequence-live-detection-20261004-1445/live-detection.html",
+    "viewBox": [
+      1060,
+      616
+    ],
+    "column_fit": "spread",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/roshannair-04/delhack.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "3b29c672f9769f268989b3414b7d70f82ef3c155"
+    }
+  },
+  "participants": [
+    {
+      "id": "cam",
+      "type": "backend",
+      "label": "Camera loop",
+      "sublabel": "camera_stream.py",
+      "sources": [
+        {
+          "path": "camera_stream.py",
+          "line": 78,
+          "end_line": 102
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "FastAPI",
+      "sublabel": "/recognize_embedding",
+      "sources": [
+        {
+          "path": "app/api/recognition.py",
+          "line": 18,
+          "end_line": 31
+        },
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 23,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "pgvector",
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 6,
+          "end_line": 20
+        }
+      ]
+    },
+    {
+      "id": "plugins",
+      "type": "backend",
+      "label": "Plugins",
+      "sublabel": "registry.dispatch",
+      "sources": [
+        {
+          "path": "app/plugins/registry.py",
+          "line": 57,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "type": "external",
+      "label": "Notifiers",
+      "sublabel": "Gmail \u00b7 Expo",
+      "sources": [
+        {
+          "path": "app/services/email_service.py",
+          "line": 34,
+          "end_line": 38
+        },
+        {
+          "path": "app/services/mobile_alert_service.py",
+          "line": 27,
+          "end_line": 37
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "type": "messagebus",
+      "label": "Realtime",
+      "sublabel": "Socket.IO :4000",
+      "sources": [
+        {
+          "path": "realtime/server.js",
+          "line": 22,
+          "end_line": 28
+        },
+        {
+          "path": "app/plugins/responders/realtime_plugin.py",
+          "line": 23,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "dash",
+      "type": "frontend",
+      "label": "Dashboard",
+      "sublabel": "Next.js",
+      "sources": [
+        {
+          "path": "dashboard/app/page.js",
+          "line": 54,
+          "end_line": 58
+        },
+        {
+          "path": "dashboard/app/alerts/page.js",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "id": "mobile",
+      "type": "frontend",
+      "label": "Guard app",
+      "sublabel": "Expo",
+      "sources": [
+        {
+          "path": "mobile/app/(tabs)/index.tsx",
+          "line": 181,
+          "end_line": 183
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 184,
+      "label": "Detect"
+    },
+    {
+      "from": 190,
+      "to": 270,
+      "label": "Classify"
+    },
+    {
+      "from": 276,
+      "to": 474,
+      "label": "Fan-out"
+    },
+    {
+      "from": 480,
+      "to": 508,
+      "label": "Respond"
+    }
+  ],
+  "messages": [
+    {
+      "id": "post-embedding",
+      "from": "cam",
+      "to": "api",
+      "y": 168,
+      "label": "POST 512-d embedding",
+      "variant": "emphasis",
+      "note": "Throttled to one call per tracked face every 3s"
+    },
+    {
+      "id": "query-users",
+      "from": "api",
+      "to": "db",
+      "y": 202,
+      "label": "nearest public.users",
+      "variant": "default"
+    },
+    {
+      "id": "query-visitors",
+      "from": "api",
+      "to": "db",
+      "y": 230,
+      "label": "if \u2264 0.3: visitors",
+      "variant": "dashed",
+      "note": "Only runs when the user match is missing or at or below THRESHOLD 0.3"
+    },
+    {
+      "id": "visitors-row",
+      "from": "db",
+      "to": "api",
+      "y": 258,
+      "label": "top-1 + similarity",
+      "variant": "return"
+    },
+    {
+      "id": "dispatch",
+      "from": "api",
+      "to": "plugins",
+      "y": 292,
+      "label": "dispatch(decision)",
+      "variant": "emphasis",
+      "note": "Runs synchronously inside the request; each plugin is wrapped in try/except"
+    },
+    {
+      "id": "email",
+      "from": "plugins",
+      "to": "notify",
+      "y": 320,
+      "label": "RED: Gmail email",
+      "variant": "default"
+    },
+    {
+      "id": "push",
+      "from": "plugins",
+      "to": "notify",
+      "y": 348,
+      "label": "RED: Expo push",
+      "variant": "default"
+    },
+    {
+      "id": "relay-post",
+      "from": "plugins",
+      "to": "relay",
+      "y": 376,
+      "label": "POST /alert (any status)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "emit-dash",
+      "from": "relay",
+      "to": "dash",
+      "y": 404,
+      "label": "emit alert",
+      "variant": "default"
+    },
+    {
+      "id": "emit-mobile",
+      "from": "relay",
+      "to": "mobile",
+      "y": 432,
+      "label": "emit alert",
+      "variant": "default"
+    },
+    {
+      "id": "push-deliver",
+      "from": "notify",
+      "to": "mobile",
+      "y": 460,
+      "label": "push notification",
+      "variant": "dashed"
+    },
+    {
+      "id": "decision-return",
+      "from": "api",
+      "to": "cam",
+      "y": 494,
+      "label": "status \u00b7 identity \u00b7 conf",
+      "variant": "return",
+      "note": "Loop recolors the face box; RED plays Sosumi locally with a 5s cooldown"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "cam",
+      "from": 162,
+      "to": 500,
+      "type": "backend"
+    },
+    {
+      "participant": "api",
+      "from": 168,
+      "to": 494,
+      "type": "backend"
+    },
+    {
+      "participant": "db",
+      "from": 198,
+      "to": 262,
+      "type": "database"
+    },
+    {
+      "participant": "plugins",
+      "from": 292,
+      "to": 380,
+      "type": "backend"
+    },
+    {
+      "participant": "notify",
+      "from": 320,
+      "to": 464,
+      "type": "external"
+    },
+    {
+      "participant": "relay",
+      "from": 376,
+      "to": 436,
+      "type": "messagebus"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Classification",
+      "items": [
+        "Cosine distance via pgvector <=>, similarity = 1 \u2212 distance",
+        "Users first (GREEN), then visitors (YELLOW), else RED"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "RED-only channels",
+      "items": [
+        "Email and push return early unless status is RED",
+        "Sound plugin also plays afplay on the API host for RED"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Caveats",
+      "items": [
+        "Every status, GREEN included, is relayed to the dashboard and app",
+        "Push only reaches tokens registered since the last API restart"
+      ]
+    }
+  ]
+}

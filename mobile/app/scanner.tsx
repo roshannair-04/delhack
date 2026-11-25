@@ -15,6 +15,7 @@ type ScanState = {
   status: 'IDLE' | 'VALIDATING' | 'VALID' | 'EXPIRED' | 'INVALID';
   name?: string;
   qrCode?: string;
+  detail?: string;
 };
 
 export default function ScannerScreen() {
@@ -72,10 +73,10 @@ export default function ScannerScreen() {
 
       if (result.status === 'VALID') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setScanState({ status: 'VALID', name: result.name, qrCode });
+        setScanState({ status: 'VALID', name: result.name, qrCode, detail: result.detail });
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setScanState({ status: result.status });
+        setScanState({ status: result.status, name: result.name, detail: result.detail });
         setTimeout(() => setScanState({ status: 'IDLE' }), 3000);
       }
     } catch (error) {
@@ -155,6 +156,9 @@ export default function ScannerScreen() {
             <Ionicons name="checkmark-circle" size={48} color={colors.success} />
             <Text style={[styles.resultName, { color: colors.text }]}>{scanState.name}</Text>
             <Text style={[styles.resultStatus, { color: colors.success }]}>ACTIVE PASS</Text>
+            {scanState.detail ? (
+              <Text style={{ color: colors.textSubtle, marginTop: 4 }}>{scanState.detail}</Text>
+            ) : null}
 
             <TouchableOpacity style={[styles.checkoutBtn, { backgroundColor: colors.tint }]} onPress={handleCheckout}>
               <Text style={styles.checkoutBtnText}>Check out visitor</Text>
@@ -170,9 +174,14 @@ export default function ScannerScreen() {
           <View style={[styles.resultCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Ionicons name="close-circle" size={48} color={colors.danger} />
             <Text style={[styles.resultName, { color: colors.text }]}>
-              {scanState.status === 'EXPIRED' ? 'Pass expired' : 'Unauthorized pass'}
+              {scanState.status === 'EXPIRED'
+                ? (scanState.name ? `${scanState.name}: pass not valid` : 'Pass expired')
+                : 'Unauthorized pass'}
             </Text>
             <Text style={[styles.resultStatus, { color: colors.danger }]}>DENY ENTRY</Text>
+            {scanState.detail ? (
+              <Text style={{ color: colors.textSubtle, marginTop: 4 }}>{scanState.detail}</Text>
+            ) : null}
           </View>
         )}
       </View>

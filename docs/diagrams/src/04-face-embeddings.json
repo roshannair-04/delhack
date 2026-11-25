@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Face Embedding Data Flow",
+    "output": ".archify/dataflow-face-embeddings-20261004-1445/face-embeddings.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/roshannair-04/delhack.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "3b29c672f9769f268989b3414b7d70f82ef3c155"
+    },
+    "viewBox": [
+      1080,
+      620
+    ],
+    "legend": {
+      "entries": {
+        "dashed": {
+          "label": "vector read"
+        },
+        "emphasis": {
+          "label": "primary path"
+        }
+      }
+    }
+  },
+  "stages": [
+    {
+      "label": "Sources"
+    },
+    {
+      "label": "Ingest"
+    },
+    {
+      "label": "Embed"
+    },
+    {
+      "label": "Store"
+    },
+    {
+      "label": "Consume"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "photos",
+      "type": "external",
+      "label": "enrollments/*.jpg",
+      "sublabel": "file name = person",
+      "stage": 0,
+      "row": 0,
+      "sources": [
+        {
+          "path": "seed_db.py",
+          "line": 11,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "modal",
+      "type": "frontend",
+      "label": "Enrollment modal",
+      "sublabel": "dashboard upload",
+      "stage": 0,
+      "row": 1,
+      "sources": [
+        {
+          "path": "dashboard/components/EnrollmentModal.jsx",
+          "line": 30,
+          "end_line": 38
+        }
+      ]
+    },
+    {
+      "id": "vphoto",
+      "type": "external",
+      "label": "Visitor photo",
+      "sublabel": "curl / Swagger",
+      "stage": 0,
+      "row": 2,
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 18,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "webcam",
+      "type": "external",
+      "label": "Webcam",
+      "sublabel": "live frames",
+      "stage": 0,
+      "row": 3,
+      "sources": [
+        {
+          "path": "camera_stream.py",
+          "line": 15,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "type": "backend",
+      "label": "seed_db.py",
+      "sublabel": "batch enroll",
+      "stage": 1,
+      "row": 0,
+      "sources": [
+        {
+          "path": "seed_db.py",
+          "line": 22,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "ucreate",
+      "type": "backend",
+      "label": "/user/create",
+      "sublabel": "name + image",
+      "stage": 1,
+      "row": 1,
+      "sources": [
+        {
+          "path": "app/main.py",
+          "line": 40,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "vcreate",
+      "type": "backend",
+      "label": "/visitor/create",
+      "sublabel": "+ phone \u00b7 2h QR",
+      "stage": 1,
+      "row": 2,
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 25,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "loop",
+      "type": "backend",
+      "label": "camera_stream.py",
+      "sublabel": "track + throttle 3s",
+      "stage": 1,
+      "row": 3,
+      "sources": [
+        {
+          "path": "camera_stream.py",
+          "line": 34,
+          "end_line": 86
+        }
+      ]
+    },
+    {
+      "id": "facesvc",
+      "type": "backend",
+      "label": "face_service",
+      "sublabel": "API \u00b7 buffalo_l",
+      "stage": 2,
+      "row": 1,
+      "sources": [
+        {
+          "path": "app/services/face_service.py",
+          "line": 1,
+          "end_line": 22
+        }
+      ],
+      "yOffset": 7
+    },
+    {
+      "id": "loopembed",
+      "type": "backend",
+      "label": "Loop InsightFace",
+      "sublabel": "client \u00b7 det 320",
+      "stage": 2,
+      "row": 3,
+      "sources": [
+        {
+          "path": "camera_stream.py",
+          "line": 10,
+          "end_line": 11
+        },
+        {
+          "path": "camera_stream.py",
+          "line": 33,
+          "end_line": 37
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "type": "database",
+      "label": "public.users",
+      "sublabel": "vector(512)",
+      "stage": 3,
+      "row": 1,
+      "sources": [
+        {
+          "path": "app/main.py",
+          "line": 66,
+          "end_line": 78
+        },
+        {
+          "path": "seed_db.py",
+          "line": 41,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "visitors",
+      "type": "database",
+      "label": "visitor.visitors",
+      "sublabel": "vector + qr_code",
+      "stage": 3,
+      "row": 2,
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 48,
+          "end_line": 64
+        }
+      ]
+    },
+    {
+      "id": "classify",
+      "type": "backend",
+      "label": "classify_face",
+      "sublabel": "<=> top-1 \u00b7 0.3",
+      "stage": 4,
+      "row": 2,
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 6,
+          "end_line": 46
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "f-photos",
+      "from": "photos",
+      "to": "seed",
+      "label": "jpg files"
+    },
+    {
+      "id": "f-modal",
+      "from": "modal",
+      "to": "ucreate",
+      "label": "multipart",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-vphoto",
+      "from": "vphoto",
+      "to": "vcreate",
+      "label": "image + query"
+    },
+    {
+      "id": "f-webcam",
+      "from": "webcam",
+      "to": "loop",
+      "label": "frames",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-seed",
+      "from": "seed",
+      "to": "facesvc",
+      "label": "cv2 image",
+      "fromSide": "right",
+      "toSide": "top",
+      "via": [
+        [
+          530,
+          157
+        ]
+      ]
+    },
+    {
+      "id": "f-ucreate",
+      "from": "ucreate",
+      "to": "facesvc",
+      "label": "image"
+    },
+    {
+      "id": "f-vcreate",
+      "from": "vcreate",
+      "to": "facesvc",
+      "label": "decoded image"
+    },
+    {
+      "id": "f-loop",
+      "from": "loop",
+      "to": "loopembed",
+      "label": "frame"
+    },
+    {
+      "id": "f-users",
+      "from": "facesvc",
+      "to": "users",
+      "label": "INSERT vector",
+      "classification": "GREEN set",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-visitors",
+      "from": "facesvc",
+      "to": "visitors",
+      "label": "INSERT vector",
+      "classification": "YELLOW set"
+    },
+    {
+      "id": "f-post",
+      "from": "loopembed",
+      "to": "classify",
+      "label": "POST 512 floats",
+      "classification": "JSON over HTTP",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "via": [
+        [
+          960,
+          499
+        ]
+      ]
+    },
+    {
+      "id": "f-uq",
+      "from": "users",
+      "to": "classify",
+      "label": "nearest user",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "top",
+      "via": [
+        [
+          960,
+          271
+        ]
+      ]
+    },
+    {
+      "id": "f-vq",
+      "from": "visitors",
+      "to": "classify",
+      "label": "nearest visitor",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Write path",
+      "items": [
+        "Every enrollment path runs face_service and keeps the largest detected face",
+        "Vectors go in as str(list) cast to vector in raw SQL"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Read path",
+      "items": [
+        "The camera loop embeds faces itself and posts only the vector",
+        "classify_face queries users first, then visitors"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Schema notes",
+      "items": [
+        "No migrations in the repo; tables are created by hand",
+        "Visitor ORM model omits the embedding column; all queries are raw text()"
+      ]
+    }
+  ]
+}

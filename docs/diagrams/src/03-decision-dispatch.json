@@ -1,0 +1,471 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Classification and Responder Dispatch",
+    "output": ".archify/workflow-decision-dispatch-20261004-1445/decision-dispatch.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/roshannair-04/delhack.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "3b29c672f9769f268989b3414b7d70f82ef3c155"
+    },
+    "viewBox": [
+      1150,
+      660
+    ],
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Processing step"
+        },
+        "security": {
+          "label": "Threat or stub"
+        },
+        "messagebus": {
+          "label": "Visitor / relay"
+        },
+        "database": {
+          "label": "pgvector lookup"
+        },
+        "cloud": {
+          "label": "Cloud service"
+        },
+        "external": {
+          "label": "Input or external"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "classify",
+      "label": "Recognition \u00b7 classify_face()"
+    },
+    {
+      "id": "verdict",
+      "label": "Verdict"
+    },
+    {
+      "id": "dispatch",
+      "label": "Plugin registry"
+    },
+    {
+      "id": "responders",
+      "label": "Responder plugins"
+    }
+  ],
+  "phases": [
+    {
+      "id": "p-in",
+      "label": "Embed",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "p-cls",
+      "label": "Classify",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "p-out",
+      "label": "Dispatch",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "groups": [
+    {
+      "id": "red-only",
+      "label": "RED only",
+      "lane": "responders",
+      "fromCol": 2,
+      "toCol": 4,
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "frame",
+    "embed",
+    "users",
+    "visitors",
+    "red"
+  ],
+  "nodes": [
+    {
+      "id": "frame",
+      "lane": "classify",
+      "col": 0,
+      "type": "external",
+      "label": "Face crop",
+      "sublabel": "camera or upload",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/api/recognition.py",
+          "line": 34,
+          "end_line": 47
+        }
+      ]
+    },
+    {
+      "id": "embed",
+      "lane": "classify",
+      "col": 1,
+      "type": "backend",
+      "label": "512-d embedding",
+      "sublabel": "InsightFace buffalo_l",
+      "width": 140,
+      "sources": [
+        {
+          "path": "app/services/face_service.py",
+          "line": 4,
+          "end_line": 22
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "lane": "classify",
+      "col": 2,
+      "type": "database",
+      "label": "Match users",
+      "sublabel": "public.users top-1",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 25,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "visitors",
+      "lane": "classify",
+      "col": 3,
+      "type": "database",
+      "label": "Match visitors",
+      "sublabel": "visitor.visitors",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 34,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "green",
+      "lane": "verdict",
+      "col": 2,
+      "type": "backend",
+      "label": "GREEN",
+      "sublabel": "known user",
+      "icon": "success",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 27,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "yellow",
+      "lane": "verdict",
+      "col": 3,
+      "type": "messagebus",
+      "label": "YELLOW",
+      "sublabel": "registered visitor",
+      "icon": "waiting",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 36,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "red",
+      "lane": "verdict",
+      "col": 4,
+      "type": "security",
+      "label": "RED",
+      "sublabel": "unknown face",
+      "icon": "failure",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 43,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "lane": "dispatch",
+      "col": 3,
+      "type": "backend",
+      "label": "dispatch()",
+      "sublabel": "ENABLED_RESPONDER_PLUGINS",
+      "width": 220,
+      "sources": [
+        {
+          "path": "app/plugins/registry.py",
+          "line": 40,
+          "end_line": 55
+        },
+        {
+          "path": "app/plugins/registry.py",
+          "line": 57,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "realtime",
+      "lane": "responders",
+      "col": 1,
+      "type": "messagebus",
+      "label": "realtime",
+      "sublabel": "POST :4000/alert",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/plugins/responders/realtime_plugin.py",
+          "line": 19,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "email",
+      "lane": "responders",
+      "col": 2,
+      "type": "external",
+      "label": "email",
+      "sublabel": "Gmail SMTP SSL",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/plugins/responders/email_plugin.py",
+          "line": 13,
+          "end_line": 22
+        },
+        {
+          "path": "app/services/email_service.py",
+          "line": 6,
+          "end_line": 8
+        }
+      ]
+    },
+    {
+      "id": "push",
+      "lane": "responders",
+      "col": 3,
+      "type": "cloud",
+      "label": "push",
+      "sublabel": "Expo push/send",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/plugins/responders/push_plugin.py",
+          "line": 13,
+          "end_line": 22
+        },
+        {
+          "path": "app/services/mobile_alert_service.py",
+          "line": 11,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "lane": "responders",
+      "col": 4,
+      "type": "backend",
+      "label": "sound",
+      "sublabel": "afplay Sosumi",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/plugins/responders/sound_plugin.py",
+          "line": 14,
+          "end_line": 18
+        },
+        {
+          "path": "app/utils/sound.py",
+          "line": 3,
+          "end_line": 5
+        }
+      ]
+    },
+    {
+      "id": "drone",
+      "lane": "responders",
+      "col": 5,
+      "type": "security",
+      "label": "drone",
+      "sublabel": "no-op stub",
+      "tag": "off by default",
+      "width": 132,
+      "sources": [
+        {
+          "path": "app/plugins/responders/drone_plugin.py",
+          "line": 37,
+          "end_line": 44
+        },
+        {
+          "path": "app/plugins/registry.py",
+          "line": 29,
+          "end_line": 37
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-embed",
+      "from": "frame",
+      "to": "embed",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-users",
+      "from": "embed",
+      "to": "users",
+      "label": "classify",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-green",
+      "from": "users",
+      "to": "green",
+      "label": "> 0.3",
+      "role": "branch"
+    },
+    {
+      "id": "e-visitors",
+      "from": "users",
+      "to": "visitors",
+      "label": "\u2264 0.3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-yellow",
+      "from": "visitors",
+      "to": "yellow",
+      "label": "> 0.3",
+      "role": "branch"
+    },
+    {
+      "id": "e-red",
+      "from": "visitors",
+      "to": "red",
+      "label": "\u2264 0.3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "g-disp",
+      "from": "green",
+      "to": "dispatch",
+      "toSide": "left"
+    },
+    {
+      "id": "y-disp",
+      "from": "yellow",
+      "to": "dispatch"
+    },
+    {
+      "id": "r-disp",
+      "from": "red",
+      "to": "dispatch",
+      "variant": "emphasis",
+      "toSide": "right"
+    },
+    {
+      "id": "d-rt",
+      "from": "dispatch",
+      "to": "realtime",
+      "label": "any status",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "bias": 0.25
+    },
+    {
+      "id": "d-email",
+      "from": "dispatch",
+      "to": "email",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "bias": 0.75
+    },
+    {
+      "id": "d-push",
+      "from": "dispatch",
+      "to": "push",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "d-sound",
+      "from": "dispatch",
+      "to": "sound",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "bias": 0.75
+    },
+    {
+      "id": "d-drone",
+      "from": "dispatch",
+      "to": "drone",
+      "label": "if enabled",
+      "variant": "dashed",
+      "role": "branch",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "bias": 0.25
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Matching",
+      "items": [
+        "Similarity = 1 \u2212 cosine distance (pgvector <=>)",
+        "THRESHOLD = 0.3 for both tables; users win ties"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Dispatch rules",
+      "items": [
+        "Default plugins: email, push, sound, realtime",
+        "Each plugin call is isolated by try/except",
+        "email, push and sound return early unless RED",
+        "All plugins run before the endpoint returns the decision JSON"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Extending",
+      "items": [
+        "Subclass ResponderPlugin, add to _AVAILABLE, list in env var",
+        "Drone plugin reserves the Ryzo follow-the-subject slot"
+      ]
+    }
+  ]
+}

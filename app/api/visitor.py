@@ -1,7 +1,8 @@
-from fastapi import APIRouter, UploadFile, File, Depends
+from fastapi import APIRouter, UploadFile, File, Depends, Query
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
-from datetime import datetime, timedelta
+from datetime import timedelta
 import qrcode
 import base64
 from io import BytesIO
@@ -11,26 +12,43 @@ from sqlalchemy import text
 
 from app.db.session import get_db
 from app.services.face_service import get_face_embedding
+from app.services.visitor_pass import (
+    VALID, describe, iso_utc, pass_state, utc_now,
+)
 
 router = APIRouter()
+
+QR_PREFIX = "VISITOR:"
+
+
+def _normalize_qr(qr_code: str) -> str:
+    """The DB stores "VISITOR:<uuid>", but the mobile scanner strips the
+    prefix and sends the bare UUID. Accept both forms."""
+    return qr_code if qr_code.startswith(QR_PREFIX) else f"{QR_PREFIX}{qr_code}"
 
 
 @router.post("/visitor/create")
 async def create_visitor(
     name: str,
     phone: str,
+    # Pass length. Default 2 hours as before; short values (e.g. 2) make
+    # the YELLOW -> RED expiry demoable live.
+    valid_minutes: int = Query(120, ge=1, le=24 * 60),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db)
 ):
     visitor_id = str(uuid4())
-    valid_from = datetime.utcnow()
-    valid_to = valid_from + timedelta(hours=2)
+    valid_from = utc_now()
+    valid_to = valid_from + timedelta(minutes=valid_minutes)
 
     contents = await file.read()
     np_img = np.frombuffer(contents, np.uint8)
     image = cv2.imdecode(np_img, cv2.IMREAD_COLOR)
 
-    result = get_face_embedding(image)
+    if image is None:
+        return {"error": "Invalid image"}
+
+    result = await run_in_threadpool(get_face_embedding, image)
 
     if not result:
         return {"error": "No face detected"}
@@ -38,7 +56,7 @@ async def create_visitor(
     embedding = result["embedding"]
     embedding_list = embedding.tolist() if hasattr(embedding, "tolist") else embedding
 
-    qr_payload = f"VISITOR:{visitor_id}"
+    qr_payload = f"{QR_PREFIX}{visitor_id}"
 
     qr = qrcode.make(qr_payload)
     buffer = BytesIO()
@@ -71,7 +89,8 @@ async def create_visitor(
     return {
         "visitor_id": visitor_id,
         "qr_code": qr_base64,
-        "valid_till": valid_to
+        "valid_till": iso_utc(valid_to),
+        "detail": describe(VALID, valid_from, valid_to),
     }
 
 @router.post("/visitor/checkout/{qr_code}")
@@ -80,7 +99,7 @@ async def checkout(qr_code: str, db: AsyncSession = Depends(get_db)):
         UPDATE visitor.visitors
         SET checked_out = TRUE
         WHERE qr_code = :qr
-    """), {"qr": qr_code})
+    """), {"qr": _normalize_qr(qr_code)})
 
     await db.commit()
 
@@ -92,39 +111,43 @@ async def validate(qr_code: str, db: AsyncSession = Depends(get_db)):
         SELECT name, valid_from, valid_to, checked_out
         FROM visitor.visitors
         WHERE qr_code = :qr
-    """), {"qr": qr_code})
+    """), {"qr": _normalize_qr(qr_code)})
 
     row = result.first()
 
     if not row:
         return {"status": "INVALID"}
 
-    now = datetime.utcnow()
+    # Same rule the face pipeline uses (app/services/visitor_pass.py), so
+    # the QR scanner and the camera can never disagree about a pass.
+    state = pass_state(row.valid_from, row.valid_to, row.checked_out)
+    detail = describe(state, row.valid_from, row.valid_to)
 
-    if row.valid_to < now or row.checked_out:
-        return {"status": "EXPIRED"}
+    if state != VALID:
+        return {"status": "EXPIRED", "reason": state, "detail": detail, "name": row.name}
 
     return {
         "status": "VALID",
-        "name": row.name
+        "name": row.name,
+        "reason": state,
+        "detail": detail,
+        "valid_until": iso_utc(row.valid_to),
     }
 
 @router.get("/stats")
 async def stats(db: AsyncSession = Depends(get_db)):
-    total_r = await db.execute(text("SELECT COUNT(*) FROM visitor.visitors"))
-    total = total_r.scalar() or 0
-
-    active_r = await db.execute(text("""
-        SELECT COUNT(*) FROM visitor.visitors
-        WHERE checked_out = FALSE AND valid_to > NOW()
-    """))
-    active_on_campus = active_r.scalar() or 0
-
-    today_r = await db.execute(text("""
-        SELECT COUNT(*) FROM visitor.visitors
-        WHERE created_at::date = CURRENT_DATE
-    """))
-    entries_today = today_r.scalar() or 0
+    # One table scan instead of three separate COUNT queries.
+    row = (await db.execute(text("""
+        SELECT
+            COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE checked_out = FALSE
+                               AND valid_from <= :now AND valid_to > :now) AS active,
+            COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE) AS today
+        FROM visitor.visitors
+    """), {"now": utc_now()})).first()
+    total = row.total or 0
+    active_on_campus = row.active or 0
+    entries_today = row.today or 0
 
     return {
         "visitors": total,

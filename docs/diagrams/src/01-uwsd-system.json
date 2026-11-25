@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "UWSD System Architecture",
+    "output": ".archify/architecture-uwsd-system-20261004-1445/uwsd-system.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/roshannair-04/delhack.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "3b29c672f9769f268989b3414b7d70f82ef3c155"
+    }
+  },
+  "components": [
+    {
+      "id": "webcam",
+      "type": "external",
+      "label": "Webcam",
+      "sublabel": "VideoCapture(0)",
+      "pos": [
+        30,
+        300
+      ],
+      "size": [
+        110,
+        60
+      ],
+      "sources": [
+        {
+          "path": "camera_stream.py",
+          "line": 15,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "camloop",
+      "type": "backend",
+      "label": "camera_stream.py",
+      "sublabel": "InsightFace + tracker",
+      "pos": [
+        210,
+        300
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "camera_stream.py",
+          "line": 10,
+          "end_line": 40
+        },
+        {
+          "path": "camera_stream.py",
+          "line": 78,
+          "end_line": 86,
+          "label": "throttled POST per face"
+        }
+      ]
+    },
+    {
+      "id": "stream",
+      "type": "backend",
+      "label": "stream_server.py",
+      "sublabel": "MJPEG :8001",
+      "tag": "optional",
+      "pos": [
+        210,
+        480
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "stream_server.py",
+          "line": 28,
+          "end_line": 43
+        },
+        {
+          "path": "stream_server.py",
+          "line": 93,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "FastAPI backend",
+      "sublabel": "uvicorn :8000",
+      "pos": [
+        480,
+        300
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sources": [
+        {
+          "path": "app/main.py",
+          "line": 19,
+          "end_line": 31
+        },
+        {
+          "path": "app/api/recognition.py",
+          "line": 18,
+          "end_line": 31
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "pgvector \u00b7 uwsd",
+      "pos": [
+        495,
+        120
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "app/db/session.py",
+          "line": 4,
+          "end_line": 6
+        },
+        {
+          "path": "app/services/decision_engine.py",
+          "line": 6,
+          "end_line": 20
+        }
+      ]
+    },
+    {
+      "id": "plugins",
+      "type": "backend",
+      "label": "Responder plugins",
+      "sublabel": "registry.dispatch()",
+      "pos": [
+        780,
+        300
+      ],
+      "size": [
+        160,
+        60
+      ],
+      "sources": [
+        {
+          "path": "app/plugins/registry.py",
+          "line": 29,
+          "end_line": 37
+        },
+        {
+          "path": "app/plugins/registry.py",
+          "line": 57,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "gmail",
+      "type": "external",
+      "label": "Gmail SMTP",
+      "sublabel": "smtp.gmail.com:465",
+      "pos": [
+        785,
+        120
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "app/services/email_service.py",
+          "line": 6,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "expo",
+      "type": "cloud",
+      "label": "Expo Push API",
+      "sublabel": "exp.host",
+      "pos": [
+        785,
+        480
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "app/services/mobile_alert_service.py",
+          "line": 11,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "realtime",
+      "type": "messagebus",
+      "label": "Realtime relay",
+      "sublabel": "Socket.IO :4000",
+      "pos": [
+        1060,
+        300
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "realtime/server.js",
+          "line": 22,
+          "end_line": 31
+        },
+        {
+          "path": "app/plugins/responders/realtime_plugin.py",
+          "line": 15,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "mobile",
+      "type": "frontend",
+      "label": "Expo guard app",
+      "sublabel": "React Native",
+      "pos": [
+        1060,
+        480
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "mobile/app/(tabs)/index.tsx",
+          "line": 23,
+          "end_line": 25
+        },
+        {
+          "path": "mobile/app/(tabs)/index.tsx",
+          "line": 164,
+          "end_line": 183
+        },
+        {
+          "path": "mobile/app/scanner.tsx",
+          "line": 65,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "frontend",
+      "label": "Next.js dashboard",
+      "sublabel": "localhost:3000",
+      "pos": [
+        1330,
+        300
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "dashboard/app/page.js",
+          "line": 54,
+          "end_line": 58
+        },
+        {
+          "path": "dashboard/app/live-feed/page.js",
+          "line": 52
+        },
+        {
+          "path": "dashboard/components/EnrollmentModal.jsx",
+          "line": 35
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "frames",
+      "from": "webcam",
+      "to": "camloop",
+      "label": "frames",
+      "variant": "emphasis"
+    },
+    {
+      "id": "post-embedding",
+      "from": "camloop",
+      "to": "api",
+      "label": "POST embedding",
+      "variant": "emphasis"
+    },
+    {
+      "id": "vector-match",
+      "from": "api",
+      "to": "db",
+      "label": "<=> top-1 match"
+    },
+    {
+      "id": "decision",
+      "from": "api",
+      "to": "plugins",
+      "label": "decision",
+      "variant": "emphasis"
+    },
+    {
+      "id": "email",
+      "from": "plugins",
+      "to": "gmail",
+      "label": "RED: email"
+    },
+    {
+      "id": "push",
+      "from": "plugins",
+      "to": "expo",
+      "label": "RED: push"
+    },
+    {
+      "id": "relay",
+      "from": "plugins",
+      "to": "realtime",
+      "label": "POST /alert",
+      "variant": "emphasis"
+    },
+    {
+      "id": "emit-dash",
+      "from": "realtime",
+      "to": "dashboard",
+      "label": "emit alert",
+      "variant": "emphasis"
+    },
+    {
+      "id": "emit-mobile",
+      "from": "realtime",
+      "to": "mobile",
+      "label": "emit alert"
+    },
+    {
+      "id": "expo-deliver",
+      "from": "expo",
+      "to": "mobile",
+      "label": "push"
+    },
+    {
+      "id": "stream-frames",
+      "from": "webcam",
+      "to": "stream",
+      "label": "frames",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "stream-embed",
+      "from": "stream",
+      "to": "api",
+      "label": "POST embedding",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "mobile-rest",
+      "from": "mobile",
+      "to": "api",
+      "label": "REST: stats \u00b7 QR \u00b7 token",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "enroll",
+      "from": "dashboard",
+      "to": "api",
+      "label": "POST /user/create",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "video-feed",
+      "from": "dashboard",
+      "to": "stream",
+      "label": "GET /video_feed",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Runtime",
+      "items": [
+        "Five local processes per RUN_GUIDE: realtime, dashboard, API, Expo app, camera loop",
+        "stream_server.py is optional and only feeds the Live Feed page"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Verdicts",
+      "items": [
+        "GREEN: public.users match above 0.3 similarity",
+        "YELLOW: visitor.visitors match above 0.3",
+        "RED: no match, so email, push and sound fire"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Known gaps",
+      "items": [
+        "Push tokens live in an in-memory set and reset on API restart",
+        "/recognize_embedding stores a placeholder bbox [0,0,100,100]",
+        "Drone responder is registered but is a no-op, off by default"
+      ]
+    }
+  ]
+}

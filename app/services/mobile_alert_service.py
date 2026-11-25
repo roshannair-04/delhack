@@ -8,7 +8,7 @@ def register_push_token(token: str):
     registered_device_tokens.add(token)
     print(f"Registered new device token: {token}")
 
-def send_push_notification(status, identity, confidence):
+def send_push_notification(status, identity, confidence, detail=None):
     if status != "RED":
         return
         
@@ -20,8 +20,9 @@ def send_push_notification(status, identity, confidence):
         "to": list(registered_device_tokens),
         "sound": "default",
         "title": "🚨 SECURITY ALERT",
-        "body": f"Intrusion Detected: {identity or 'Unknown'} (Confidence: {round(confidence, 2)})",
-        "data": { "status": status, "identity": identity }
+        "body": (f"Unauthorized: {identity} — {detail}" if identity
+                 else f"Intrusion Detected: Unknown (Confidence: {round(confidence, 2)})"),
+        "data": { "status": status, "identity": identity, "detail": detail }
     }
 
     try:

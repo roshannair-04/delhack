@@ -13,6 +13,7 @@ class SoundResponderPlugin(ResponderPlugin):
     """Plays a local alert sound on RED (threat) detections."""
 
     name = "sound"
+    cooldown_seconds = 5.0
 
     def on_detection(self, decision):
         play_alert(decision.get("status"))

@@ -12,3 +12,6 @@ opencv-python
 onnxruntime
 insightface
 greenlet
+python-multipart
+requests
+scipy

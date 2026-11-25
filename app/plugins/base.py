@@ -26,6 +26,11 @@ class ResponderPlugin(ABC):
     #: Short, stable identifier used in ENABLED_RESPONDER_PLUGINS and logs.
     name: str = "unnamed"
 
+    #: Minimum seconds between two RED alerts from this plugin (0 = no limit).
+    #: Enforced by the registry so an unknown person standing in frame
+    #: doesn't trigger an email/push/sound every 3 seconds.
+    cooldown_seconds: float = 0.0
+
     @abstractmethod
     def on_detection(self, decision: Dict[str, Any]) -> None:
         """Handle a classified detection.

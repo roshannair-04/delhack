@@ -27,17 +27,20 @@ export default function AlertsPage() {
   ]);
 
   useEffect(() => {
-    socket.on("alert", (data) => {
+    const onAlert = (data) => {
       setAlerts((prev) => [{ 
         id: Date.now(), 
         time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), 
         identity: data.identity || 'Unknown Entity', 
+        detail: data.detail, 
         status: data.status, 
         camera: 'Cam 01 - AI Feed', 
         ack: false 
       }, ...prev]);
-    });
-    return () => socket.off("alert");
+    };
+    socket.on("alert", onAlert);
+    // Remove only this page's listener (socket.off("alert") removed all of them).
+    return () => socket.off("alert", onAlert);
   }, []);
 
   const acknowledgeAlert = (id) => {
@@ -102,6 +105,7 @@ export default function AlertsPage() {
                   </td>
                   <td className={`p-4 font-semibold text-sm ${a.status === 'GREEN' ? 'text-white' : 'text-slate-300'}`}>
                     {a.identity}
+                    {a.detail && <div className="text-[#64748b] text-xs font-normal mt-0.5">{a.detail}</div>}
                   </td>
                   <td className="p-4 text-[#94a3b8] text-sm">
                     {a.camera}

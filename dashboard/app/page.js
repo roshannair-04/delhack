@@ -53,9 +53,13 @@ export default function Overview() {
   ]);
 
   useEffect(() => {
-    socket.on("alert", (data) => {
-      setAlerts((prev) => [{ status: data.status, identity: data.identity, time: 'Just now', ack: false }, ...prev]);
-    });
+    const onAlert = (data) => {
+      setAlerts((prev) => [{ status: data.status, identity: data.identity, detail: data.detail, time: 'Just now', ack: false }, ...prev]);
+    };
+    socket.on("alert", onAlert);
+    // Remove this listener on unmount, otherwise every visit to this page
+    // adds another one and each alert gets rendered multiple times.
+    return () => socket.off("alert", onAlert);
   }, []);
 
   return (
@@ -103,6 +107,7 @@ export default function Overview() {
                     <span className="text-[#64748b] text-xs">{alert.time}</span>
                   </div>
                   <p className="text-white text-sm font-medium leading-snug">{alert.identity || "Unknown person detected"}</p>
+                  {alert.detail && <p className="text-[#94a3b8] text-xs mt-0.5">{alert.detail}</p>}
                   {alert.ack && <p className="text-[#64748b] text-xs mt-1">Acknowledged by guard</p>}
                 </div>
               </div>

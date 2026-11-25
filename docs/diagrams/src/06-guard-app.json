@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Guard App: Alerts and Visitor QR",
+    "output": ".archify/sequence-guard-app-20261004-1445/guard-app.html",
+    "viewBox": [
+      1060,
+      602
+    ],
+    "column_fit": "spread",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/roshannair-04/delhack.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "3b29c672f9769f268989b3414b7d70f82ef3c155"
+    }
+  },
+  "participants": [
+    {
+      "id": "guard",
+      "type": "external",
+      "label": "Guard",
+      "sublabel": "at the gate",
+      "icon": "person"
+    },
+    {
+      "id": "mobile",
+      "type": "frontend",
+      "label": "Guard app",
+      "sublabel": "Expo / RN",
+      "sources": [
+        {
+          "path": "mobile/app/(tabs)/index.tsx",
+          "line": 164,
+          "end_line": 183
+        },
+        {
+          "path": "mobile/app/scanner.tsx",
+          "line": 55,
+          "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "expo",
+      "type": "cloud",
+      "label": "Expo",
+      "sublabel": "push tokens",
+      "sources": [
+        {
+          "path": "mobile/app/(tabs)/index.tsx",
+          "line": 52,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "FastAPI",
+      "sublabel": ":8000",
+      "sources": [
+        {
+          "path": "app/api/alerts.py",
+          "line": 10,
+          "end_line": 13
+        },
+        {
+          "path": "app/api/visitor.py",
+          "line": 77,
+          "end_line": 134
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "visitor.visitors",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 89,
+          "end_line": 110
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 294,
+      "label": "App start"
+    },
+    {
+      "from": 300,
+      "to": 412,
+      "label": "Scan QR"
+    },
+    {
+      "from": 418,
+      "to": 502,
+      "label": "Check out"
+    }
+  ],
+  "messages": [
+    {
+      "id": "get-token",
+      "from": "mobile",
+      "to": "expo",
+      "y": 168,
+      "label": "get Expo push token",
+      "variant": "default"
+    },
+    {
+      "id": "register",
+      "from": "mobile",
+      "to": "api",
+      "y": 196,
+      "label": "POST /alerts/register-token",
+      "variant": "emphasis",
+      "note": "API keeps tokens in an in-memory set (lost on restart)"
+    },
+    {
+      "id": "stats",
+      "from": "mobile",
+      "to": "api",
+      "y": 224,
+      "label": "GET /api/stats",
+      "variant": "default"
+    },
+    {
+      "id": "counts",
+      "from": "api",
+      "to": "db",
+      "y": 252,
+      "label": "COUNT total \u00b7 active \u00b7 today",
+      "variant": "default"
+    },
+    {
+      "id": "counts-ret",
+      "from": "api",
+      "to": "mobile",
+      "y": 280,
+      "label": "stats JSON",
+      "variant": "return"
+    },
+    {
+      "id": "scan",
+      "from": "guard",
+      "to": "mobile",
+      "y": 314,
+      "label": "scan visitor QR",
+      "variant": "emphasis"
+    },
+    {
+      "id": "validate",
+      "from": "mobile",
+      "to": "api",
+      "y": 342,
+      "label": "GET /visitor/validate/{id}",
+      "variant": "emphasis",
+      "note": "App strips the VISITOR: prefix before calling; the row stores the full payload"
+    },
+    {
+      "id": "select",
+      "from": "api",
+      "to": "db",
+      "y": 370,
+      "label": "SELECT WHERE qr_code = :qr",
+      "variant": "default"
+    },
+    {
+      "id": "verdict",
+      "from": "api",
+      "to": "mobile",
+      "y": 398,
+      "label": "VALID \u00b7 EXPIRED \u00b7 INVALID",
+      "variant": "return",
+      "note": "EXPIRED when valid_to has passed or checked_out is true; app shows a haptic status card"
+    },
+    {
+      "id": "checkout",
+      "from": "mobile",
+      "to": "api",
+      "y": 432,
+      "label": "POST /visitor/checkout/{id}",
+      "variant": "emphasis",
+      "note": "Sent when the guard taps Check out on a VALID card"
+    },
+    {
+      "id": "update",
+      "from": "api",
+      "to": "db",
+      "y": 460,
+      "label": "SET checked_out = TRUE",
+      "variant": "default"
+    },
+    {
+      "id": "done",
+      "from": "api",
+      "to": "mobile",
+      "y": 488,
+      "label": "Visitor checked out",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "mobile",
+      "from": 164,
+      "to": 494,
+      "type": "frontend"
+    },
+    {
+      "participant": "api",
+      "from": 196,
+      "to": 280,
+      "type": "backend"
+    },
+    {
+      "participant": "api",
+      "from": 342,
+      "to": 398,
+      "type": "backend"
+    },
+    {
+      "participant": "api",
+      "from": 432,
+      "to": 488,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Pass format",
+      "items": [
+        "QR encodes VISITOR:<uuid>, valid 2 hours from creation",
+        "No UI creates visitors yet; POST /api/visitor/create is curl or Swagger only"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Lookup mismatch",
+      "items": [
+        "qr_code column stores the full VISITOR:<uuid> string",
+        "scanner.tsx strips the prefix, so validate and checkout match no row as written"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Config",
+      "items": [
+        "BACKEND_IP is hardcoded to a LAN address in index.tsx and scanner.tsx",
+        "The app also opens a Socket.IO connection to :4000 for the live alert feed"
+      ]
+    }
+  ]
+}

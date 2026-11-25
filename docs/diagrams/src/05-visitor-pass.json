@@ -1,0 +1,238 @@
+{
+  "schema_version": 2,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Visitor QR Pass Lifecycle",
+    "output": ".archify/lifecycle-visitor-pass-20261004-1445/visitor-pass.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/roshannair-04/delhack.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "3b29c672f9769f268989b3414b7d70f82ef3c155"
+    }
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Pass record \u00b7 visitor.visitors"
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal outcomes"
+    }
+  ],
+  "states": [
+    {
+      "id": "issued",
+      "type": "start",
+      "label": "Issued",
+      "sublabel": "POST /visitor/create",
+      "lane": "main",
+      "col": 0,
+      "step": "01",
+      "tag": "face + phone",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 18,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "active",
+      "type": "waiting",
+      "label": "Active",
+      "sublabel": "now < valid_to (2h)",
+      "lane": "main",
+      "col": 1,
+      "step": "02",
+      "tag": "checked_out false",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 25,
+          "end_line": 27
+        },
+        {
+          "path": "app/api/visitor.py",
+          "line": 116,
+          "end_line": 120
+        }
+      ]
+    },
+    {
+      "id": "scanned",
+      "type": "decision",
+      "label": "Gate scan",
+      "sublabel": "GET /visitor/validate",
+      "lane": "main",
+      "col": 2,
+      "step": "03",
+      "tag": "guard app",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 89,
+          "end_line": 110
+        },
+        {
+          "path": "mobile/app/scanner.tsx",
+          "line": 55,
+          "end_line": 87
+        }
+      ]
+    },
+    {
+      "id": "admitted",
+      "type": "success",
+      "label": "Admitted",
+      "sublabel": "VALID + name",
+      "lane": "main",
+      "col": 3,
+      "step": "04",
+      "tag": "on campus",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 107,
+          "end_line": 110
+        },
+        {
+          "path": "mobile/app/scanner.tsx",
+          "line": 73,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "type": "failure",
+      "label": "Expired",
+      "sublabel": "valid_to passed",
+      "lane": "terminal",
+      "col": 1,
+      "tag": "EXPIRED",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 102,
+          "end_line": 105
+        }
+      ]
+    },
+    {
+      "id": "invalid",
+      "type": "failure",
+      "label": "Invalid",
+      "sublabel": "no matching row",
+      "lane": "terminal",
+      "col": 2,
+      "tag": "INVALID",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 97,
+          "end_line": 100
+        },
+        {
+          "path": "mobile/app/scanner.tsx",
+          "line": 58,
+          "end_line": 65
+        }
+      ]
+    },
+    {
+      "id": "checkedout",
+      "type": "neutral",
+      "label": "Checked out",
+      "sublabel": "checked_out = TRUE",
+      "lane": "terminal",
+      "col": 3,
+      "tag": "exit",
+      "sources": [
+        {
+          "path": "app/api/visitor.py",
+          "line": 77,
+          "end_line": 87
+        },
+        {
+          "path": "mobile/app/scanner.tsx",
+          "line": 90,
+          "end_line": 101
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t-qr",
+      "from": "issued",
+      "to": "active",
+      "label": "QR minted"
+    },
+    {
+      "id": "t-scan",
+      "from": "active",
+      "to": "scanned",
+      "label": "guard scans",
+      "variant": "emphasis"
+    },
+    {
+      "id": "t-valid",
+      "from": "scanned",
+      "to": "admitted",
+      "label": "VALID",
+      "variant": "emphasis"
+    },
+    {
+      "id": "t-timeout",
+      "from": "active",
+      "to": "expired",
+      "label": "2h elapse",
+      "variant": "dashed"
+    },
+    {
+      "id": "t-invalid",
+      "from": "scanned",
+      "to": "invalid",
+      "label": "no row",
+      "variant": "security"
+    },
+    {
+      "id": "t-checkout",
+      "from": "admitted",
+      "to": "checkedout",
+      "label": "POST /checkout"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Issuing",
+      "items": [
+        "Visitor id is a uuid4; QR payload is VISITOR:<uuid>",
+        "valid_to = valid_from + 2 hours, in UTC"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Validation",
+      "items": [
+        "EXPIRED when valid_to < now or checked_out is TRUE",
+        "A re-scan after checkout therefore reads as EXPIRED",
+        "checked_in exists on the model but is never set"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Fix to consider",
+      "items": [
+        "scanner.tsx strips the VISITOR: prefix, but qr_code stores the full payload, so real scans land on Invalid",
+        "Send the full QR string to validate and checkout, or store the bare uuid in qr_code"
+      ]
+    }
+  ]
+}

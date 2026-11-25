@@ -71,6 +71,33 @@ Which plugins run is controlled by the `ENABLED_RESPONDER_PLUGINS` env var (see 
 
 To add a new responder (e.g. SMS, Slack, or the drone once it's ready): create a `ResponderPlugin` subclass in `app/plugins/responders/`, register it in `_AVAILABLE` in `app/plugins/registry.py`, and add its name to `ENABLED_RESPONDER_PLUGINS`.
 
+## Time-aware visitor authorization
+
+Recognition answers two questions: **who is this person, and are they authorized to be here right now?**
+
+| Situation | Result |
+|---|---|
+| Known user (`public.users`) | 🟢 GREEN |
+| Recognised visitor, pass valid now | 🟡 YELLOW — "Rahul, pass valid until 12:00 PM" |
+| Recognised visitor, pass expired / not yet valid | 🔴 RED — "Rahul, pass expired at 12:00 PM" |
+| Recognised visitor who checked out | 🔴 RED — "Rahul, checked out" |
+| Nobody recognised | 🔴 RED — unknown |
+
+- `app/services/visitor_pass.py` holds the single pass-state rule, shared by the face pipeline and the QR validator so they can never disagree. Times are compared in UTC (the columns store UTC wall time).
+- `app/services/decision_engine.py` matches visitors **without** filtering by validity, so an expired visitor is still identified by name. If one person has several passes, a valid one wins.
+- Every decision carries `reason` (e.g. `VISITOR_EXPIRED`) and a human `detail`, shown on the camera overlay, dashboard, mobile app, email and push.
+- `app/utils/recognition_client.py` (used by both camera scripts) re-checks each tracked face every 3 s in the background. A same-person result can change the track's state, so a visitor turns from YELLOW to RED **without leaving the frame** within ~3 s of expiry or checkout.
+- RED email/push alerts are rate-limited per person and reason (`RED_ALERT_COOLDOWN_SECONDS`, default 60). The alarm sound has a 5 s cooldown.
+- `GET /api/metrics` returns decisions by status/reason and alerts sent vs. suppressed. `camera_stream.py` prints frames, face observations, recognition calls, the share avoided by the 3 s gate, and state changes.
+
+**Demo (dummy data):** with the API and `camera_stream.py` running, issue a short pass to a face that is *not* an enrolled user:
+
+```bash
+python demo_visitor_pass.py create --name Rahul --webcam --minutes 2   # or --photo face.jpg
+python demo_visitor_pass.py checkout <visitor_id>                      # optional: RED via checkout
+python demo_visitor_pass.py metrics
+```
+
 ## Security notes
 
 - Treat **`.env`** like production secrets: restrict file permissions and rotate **SMTP** credentials if they were ever committed or leaked.

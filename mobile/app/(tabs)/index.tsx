@@ -178,11 +178,13 @@ export default function DashboardScreen() {
       console.log(response);
     });
 
-    socket.on('alert', (data) => {
+    const onAlert = (data: any) => {
       setAlerts((prev) => [data, ...prev]);
-    });
+    };
+    socket.on('alert', onAlert);
 
     return () => {
+      socket.off('alert', onAlert);
       notificationListener.current?.remove();
       responseListener.current?.remove();
     };
@@ -395,6 +397,9 @@ export default function DashboardScreen() {
                   <Text style={[styles.cardTitle, { color: colors.textMuted }]}>
                     {alert.identity || 'Unknown subject'}
                   </Text>
+                  {alert.detail ? (
+                    <Text style={[styles.cardSub, { color: colors.textSubtle }]}>{alert.detail}</Text>
+                  ) : null}
                   <Text style={[styles.cardSub, { color: colors.textSubtle }]}>
                     Confidence:{' '}
                     {alert.confidence ? `${(alert.confidence * 100).toFixed(0)}%` : 'N/A'} · Gate feed

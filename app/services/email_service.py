@@ -3,7 +3,7 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-def send_email_alert(status, identity, confidence):
+def send_email_alert(status, identity, confidence, detail=None):
     if status != "RED":
         return
 
@@ -14,12 +14,19 @@ def send_email_alert(status, identity, confidence):
         print("Email alert omitted: SMTP credentials not set in environment.")
         return
 
-    subject = "🚨 UWSD SECURITY ALERT: Intrusion Detected"
+    if identity:
+        # Recognised person who is not authorized right now (e.g. expired pass)
+        subject = f"🚨 UWSD SECURITY ALERT: Unauthorized visitor — {identity}"
+        summary = "A recognised visitor is on site without a valid pass."
+    else:
+        subject = "🚨 UWSD SECURITY ALERT: Intrusion Detected"
+        summary = "An unknown person or threat has been detected at the monitored zone."
     body = f"""
     <h2>Security Alert</h2>
-    <p>An unknown person or threat has been detected at the monitored zone.</p>
+    <p>{summary}</p>
     <ul>
-        <li><b>Identity:</b> {identity}</li>
+        <li><b>Identity:</b> {identity or "Unknown"}</li>
+        <li><b>Reason:</b> {detail or "-"}</li>
         <li><b>Confidence:</b> {round(confidence, 2)}</li>
     </ul>
     <p>Please review the real-time dashboard or camera feed immediately.</p>

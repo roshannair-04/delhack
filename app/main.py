@@ -3,6 +3,7 @@ load_dotenv()
 
 from fastapi import FastAPI, Depends, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from uuid import uuid4
@@ -55,7 +56,7 @@ async def create_user(
     if image is None:
         return {"error": "Invalid image"}
 
-    result = get_face_embedding(image)
+    result = await run_in_threadpool(get_face_embedding, image)
 
     if result is None:
         return {"error": "No face detected"}

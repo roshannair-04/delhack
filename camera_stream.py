@@ -1,29 +1,30 @@
 import cv2
-import requests
 import time
 from insightface.app import FaceAnalysis
 from app.utils.tracker import CentroidTracker
-from app.utils.sound import play_alert
+from app.utils.recognition_client import RecognitionClient, draw_track
 
-API_URL = "http://127.0.0.1:8000/api/recognize"
+API_URL = "http://127.0.0.1:8000/api/recognize_embedding"
+INTERVAL = 3          # seconds between recognition calls per tracked face
+STATS_EVERY = 10      # print pipeline counters every N seconds
 
-face_app = FaceAnalysis(providers=["CPUExecutionProvider"])
+# Only detection + recognition: the landmark and gender/age models that
+# FaceAnalysis loads by default run on every face but are never used here.
+face_app = FaceAnalysis(
+    allowed_modules=["detection", "recognition"],
+    providers=["CPUExecutionProvider"],
+)
 face_app.prepare(ctx_id=0, det_size=(320, 320))
 
 tracker = CentroidTracker()
+client = RecognitionClient(API_URL, interval=INTERVAL)
 
 cap = cv2.VideoCapture(0)
 cap.set(3, 640)
 cap.set(4, 480)
 
-last_sent = {}
-identity_map = {}
-last_alert_time = {}
-
-INTERVAL = 3  # per face
-ALERT_COOLDOWN = 5
-
 print("🎥 Multi-face tracking running...")
+last_stats = time.time()
 
 while True:
     start = time.time()
@@ -32,88 +33,49 @@ while True:
         break
 
     faces = face_app.get(frame)
+    objects = tracker.update([face.bbox.astype(int) for face in faces])
+    client.new_frame(objects.keys())
 
-    rects = []
-    for face in faces:
-        rects.append(face.bbox.astype(int))
-
-    objects = tracker.update(rects)
-
-    for object_id, centroid in objects.items():
-        # Match the tracker object to the nearest detected face in this frame
-        best_face = None
-        min_dist = float('inf')
-        for face in faces:
-            bx1, by1, bx2, by2 = face.bbox
-            bcX, bcY = (bx1+bx2)/2.0, (by1+by2)/2.0
-            dist = (bcX - centroid[0])**2 + (bcY - centroid[1])**2
-            if dist < min_dist:
-                min_dist = dist
-                best_face = face
-        
-        if not best_face:
+    for object_id, centroid in list(objects.items()):
+        # Skip tracks that weren't matched to a face this frame: otherwise a
+        # "ghost" track gets drawn on (and re-recognised against) someone
+        # else's face for up to max_disappeared frames.
+        if tracker.disappeared.get(object_id, 0) > 0:
             continue
 
-        x1, y1, x2, y2 = best_face.bbox.astype(int)
-        
-        # default label
-        label = identity_map.get(object_id, ("RED", "Unknown", 0.0))
-        status, identity, conf = label
-        conf = round(conf, 2)
+        # Match the tracker object to the nearest detected face in this frame
+        best_face = min(
+            faces,
+            key=lambda f: ((f.bbox[0] + f.bbox[2]) / 2 - centroid[0]) ** 2
+                        + ((f.bbox[1] + f.bbox[3]) / 2 - centroid[1]) ** 2,
+            default=None,
+        )
+        if best_face is None:
+            continue
 
-        color = (0, 255, 0) if status == "GREEN" else \
-                (0, 255, 255) if status == "YELLOW" else \
-                (0, 0, 255)
+        # Recognition is gated per track (every INTERVAL s) and runs in the
+        # background; the box below always shows the latest known state.
+        # The RED alert sound is played by the API's "sound" responder.
+        client.observe(object_id, best_face.embedding)
+        draw_track(cv2, frame, best_face.bbox.astype(int), client, object_id)
 
-        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-        
-        cv2.rectangle(frame, (x1, y1-25), (x1+250, y1), color, -1)
+    fps = 1 / max(time.time() - start, 1e-6)
+    cv2.putText(frame, f"FPS: {int(fps)}", (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+    s = client.stats
+    cv2.putText(frame, f"Recognition calls: {s['api_calls']} / {s['observations']} face observations",
+                (10, 55), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
 
-        cv2.putText(frame,
-                    f"ID {object_id} | {status} | {identity} | {conf}",
-                    (x1, y1 - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-
-        # 🔥 API CALL PER FACE (throttled)
-        if object_id not in last_sent or time.time() - last_sent[object_id] > INTERVAL:
-            last_sent[object_id] = time.time()
-            try:
-                res = requests.post(
-                    "http://127.0.0.1:8000/api/recognize_embedding", 
-                    json={"embedding": best_face.embedding.tolist()}, 
-                    timeout=1
-                )
-
-                if res.status_code == 200:
-                    data = res.json()
-
-                    if object_id not in identity_map or data.get("confidence", 0) > 0.5:
-                        identity_map[object_id] = (
-                            data["status"],
-                            data.get("identity", "Unknown"),
-                            data.get("confidence", 0.0)
-                        )
-
-                    if data["status"] == "RED":
-                        if object_id not in last_alert_time or time.time() - last_alert_time[object_id] > ALERT_COOLDOWN:
-                            play_alert("RED")
-                            last_alert_time[object_id] = time.time()
-
-                    print(f"ID {object_id} →", data)
-
-            except:
-                pass
-
-    fps = 1 / (time.time() - start)
-    cv2.putText(frame, f"FPS: {int(fps)}",
-                (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7,
-                (255, 255, 255), 2)
+    if time.time() - last_stats > STATS_EVERY:
+        print(f"[stats] {client.summary()}")
+        last_stats = time.time()
 
     cv2.imshow("UWSD Multi-Face Tracking", frame)
 
     if cv2.waitKey(1) & 0xFF == ord("q"):
         break
 
+print(f"[stats] final: {client.summary()}")
+client.shutdown()
 cap.release()
 cv2.destroyAllWindows()
